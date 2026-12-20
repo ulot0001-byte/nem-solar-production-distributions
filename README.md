@@ -1,75 +1,42 @@
 # NEM solar production capability distributions
 
-Daily production distributions for 101 utility-scale solar plants across the
-Australian National Electricity Market (NEM), 2016-present, cleaned of economic
-and network curtailment — measuring what plants *could* have produced given the
-weather, not what the market happened to let them produce.
+**Start here: [METHODOLOGY.md](METHODOLOGY.md)** 
 
-**[METHODOLOGY.md](METHODOLOGY.md) describes the full construction pipeline.**
-
-## Contents
+## What is in this repository
 
 ```
-METHODOLOGY.md                     the pipeline, step by step
-histograms/                        per-plant daily production histograms (101 plants):
-                                   observed vs weather+failures vs capability series,
-                                   seasonal cycle, year-by-year means
+METHODOLOGY.md
+histograms/
 figures/
-  distfits-states-fleet-daily.png  fitted distributions for state aggregates and the
-                                   NEM fleet aggregate (daily resolution)
-  plants/{DUID}-distfit-daily.png  per-plant fitted distributions by calendar month
 distributions/
-  dist_fits_daily.csv              machine-readable table of all fitted distributions:
-                                   every entity x calendar month x family
-                                   (beta/weibull/gamma/lognorm/normal) with parameters,
-                                   AIC, Kolmogorov-Smirnov p-value, sample size
-  dist_fits_daily_best.csv         the best-AIC family per entity x month
 ```
 
-## The three production series
+## histograms/ — production histograms
 
-Per plant, 10-minute resolution, full history:
+**Per plant** (`histograms/{DUID}.png`, 101 PNGs): that plant's daily production
+as histograms of three series — observed output, weather+failures, and
+capability — with the seasonal cycle and year-by-year means.
 
-| series | meaning | use |
-|---|---|---|
-| observed | raw metered output | ground truth baseline |
-| weather+failures | economics removed: output restored in curtailment intervals; plant failures and bad weather kept | storage interaction analysis — failures compound weather extremes |
-| capability | pure weather resource: failures and curtailment both absent, outages reconstructed from satellite | the meteorological distribution |
+**Pooled** (`histograms/pooled/`, 5 PNGs): the same three-panel layout with
+plants pooled per state (`NSW1.png`, `QLD1.png`, `SA1.png`, `VIC1.png`) and
+country-wide (`NEM.png`). Daily aggregate energy per series, normalized by the
+aggregate capacity of the plants reporting that day.
 
-The histograms in this repository display all three; the fitted distributions
-are fitted on the **capability** series.
+## figures/ — fitted distributions (daily aggregation)
 
-## Reading the distribution tables
-
-Each row of `dist_fits_daily.csv` is one fitted distribution:
-
-| column | meaning |
+| file | content |
 |---|---|
-| scope | plant / state / fleet |
-| entity | plant DUID, region (NSW1, QLD1, SA1, VIC1), or NEM |
-| month | calendar month 1-12 (0 = pooled all-year reference) |
-| dist | family: beta, weibull, gamma, lognorm, normal |
-| params | JSON parameters: beta{a,b,scale}, weibull/gamma/lognorm{shape,scale}, normal{mu,sd}; support is [0, scale] for beta with loc=0 |
-| aic | Akaike information criterion (lower = better; comparable within entity-month only) |
-| ks_p | Kolmogorov-Smirnov test p-value; small values mean the family cannot represent the data shape |
-| n | sample days behind the fit |
+| `distfits-states-fleet-daily.png` | state aggregates (NSW1, QLD1, SA1, VIC1) and the NEM fleet, pooled across calendar months |
+| `{NEM,NSW1,QLD1,SA1,VIC1}-distfit-monthly-grid.png` | the same five aggregates, one panel per calendar month |
+| `plants/{DUID}-distfit-daily.png` | per-plant fits, one panel per calendar month (101 plants) |
+| `plants-pooled/{DUID}-pooled.png` | per-plant fits with all calendar months pooled (seasonality ignored) |
 
-The quantity fitted is **daily capacity factor**: daily energy production
-divided by (plant capacity x 24h), dimensionless, physically bounded near 0.5-0.55
-for solar (nights are always zero). State and fleet aggregates are
-capacity-weighted across constituent plants.
+## distributions/ — fitted parameters (machine-readable)
 
-## Caveats worth knowing before using the parameters
+| file | content |
+|---|---|
+| `dist_fits_daily.csv` | every fitted distribution: entity × calendar month × family (beta/weibull/gamma/lognorm/normal), with parameters, AIC, KS p-value, sample size; `month=0` rows are all months pooled (seasonality ignored) |
+| `dist_fits_daily_best.csv` | the best-AIC family per entity × month |
 
-- Plant-level summer months are structurally mixture-shaped (distinct clear-day
-  and cloudy-day populations). Single-family fits — including the beta winners —
-  misrepresent that shape; check ks_p and the figures before using plant-level
-  parameters in tail-sensitive applications.
-- Aggregate (state/fleet) distributions are much better behaved (unimodal,
-  well-fit) because geographic diversity smooths the day-type mixture.
-- Five plants with unresolved witness-vs-satellite disagreement are excluded
-  (YARANSF1, WAGGNSF1, GNNDHSF1, WYASF1, WSTWYSF1).
-
-Data sources: AEMO MMSDM market data, commercial satellite irradiance
-reanalysis, nemstats.com.au equipment registry. Built with the
-energy-battery-research pipeline.
+The quantity fitted is the daily capacity factor of the capability series.
+Parameter formats are described in the CSV column `params` (JSON per row).
